@@ -1,0 +1,1207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fusion 360 LED Light Box | Design Journal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+  <style>
+/* ── Reset & Variables ── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg-primary: #0a0a0f;
+  --bg-secondary: #12121a;
+  --bg-card: rgba(26, 26, 46, 0.85);
+  --text-primary: #e8e8f0;
+  --text-secondary: #8888aa;
+  --accent-cyan: #00f0ff;
+  --accent-magenta: #ff00e5;
+  --accent-blue: #4466ff;
+  --glow-cyan: 0 0 20px rgba(0, 240, 255, 0.3);
+  --glow-magenta: 0 0 20px rgba(255, 0, 229, 0.3);
+  --border-glow: 1px solid rgba(0, 240, 255, 0.15);
+  --font-display: 'Orbitron', monospace;
+  --font-body: 'Rajdhani', sans-serif;
+  --font-mono: 'Share Tech Mono', monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-weight: 400;
+  line-height: 1.7;
+  min-height: 100vh;
+  overflow-x: hidden;
+  padding-top: 70px;
+}
+
+#bg-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.scanlines {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0, 240, 255, 0.008) 2px,
+    rgba(0, 240, 255, 0.008) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+#progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta), var(--accent-blue));
+  width: 0%;
+  z-index: 10000;
+  transition: width 0.1s linear;
+  box-shadow:
+    0 0 12px rgba(0, 240, 255, 0.5),
+    0 0 24px rgba(255, 0, 229, 0.3);
+}
+
+.navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  z-index: 9997;
+  background: rgba(10, 10, 15, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(0, 240, 255, 0.08);
+  padding: 0 24px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: border-color 0.3s;
+}
+
+.navbar.scrolled {
+  border-bottom-color: rgba(0, 240, 255, 0.2);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
+}
+
+.navbar-logo {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-magenta));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  white-space: nowrap;
+}
+
+.navbar-links {
+  display: flex;
+  list-style: none;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding: 0 8px;
+}
+
+.navbar-links::-webkit-scrollbar {
+  display: none;
+}
+
+.navbar-links a {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+  position: relative;
+  letter-spacing: 0.5px;
+}
+
+.navbar-links a::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 2px;
+  background: var(--accent-cyan);
+  box-shadow: 0 0 10px var(--accent-cyan);
+  transition: width 0.3s ease;
+}
+
+.navbar-links a:hover {
+  color: var(--accent-cyan);
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+}
+
+.navbar-links a:hover::before {
+  width: 60%;
+}
+
+.navbar-links a.active {
+  color: var(--accent-cyan);
+  background: rgba(0, 240, 255, 0.08);
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.5);
+}
+
+.navbar-links a.active::before {
+  width: 60%;
+}
+
+.container {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0 24px;
+  position: relative;
+  z-index: 1;
+}
+
+.hero {
+  padding: 60px 0 40px;
+  text-align: center;
+  position: relative;
+}
+
+.hero::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 200px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent-cyan), var(--accent-magenta), transparent);
+  box-shadow: 0 0 30px rgba(0, 240, 255, 0.5);
+}
+
+.hero-badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-cyan);
+  border: var(--border-glow);
+  padding: 6px 18px;
+  border-radius: 4px;
+  margin-bottom: 24px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  background: rgba(0, 240, 255, 0.05);
+  animation: pulse-border 2s ease-in-out infinite;
+}
+
+@keyframes pulse-border {
+  0%, 100% { border-color: rgba(0, 240, 255, 0.15); }
+  50% { border-color: rgba(0, 240, 255, 0.5); }
+}
+
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 5vw, 48px);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 4px;
+  line-height: 1.2;
+  margin-bottom: 16px;
+  min-height: 1.3em;
+}
+
+.hero h1 .cyan {
+  color: var(--accent-cyan);
+  text-shadow: 0 0 30px rgba(0, 240, 255, 0.4);
+}
+
+.hero h1 .magenta {
+  color: var(--accent-magenta);
+  text-shadow: 0 0 30px rgba(255, 0, 229, 0.4);
+}
+
+.hero p {
+  font-size: 18px;
+  color: var(--text-secondary);
+  max-width: 600px;
+  margin: 0 auto;
+  font-weight: 500;
+  min-height: 1.4em;
+}
+
+.hero-sub {
+  margin-top: 12px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-secondary);
+  letter-spacing: 1px;
+}
+
+.cursor-blink {
+  display: inline-block;
+  width: 2px;
+  height: 0.85em;
+  background: var(--accent-cyan);
+  margin-left: 2px;
+  vertical-align: baseline;
+  animation: blink 0.8s step-end infinite;
+  box-shadow: 0 0 6px rgba(0, 240, 255, 0.8);
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+.toc {
+  margin: 40px 0 60px;
+  padding: 32px 40px;
+  background: var(--bg-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: var(--border-glow);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+}
+
+.toc h2 {
+  font-family: var(--font-display);
+  font-size: 14px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+  margin-bottom: 20px;
+}
+
+.toc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px 24px;
+}
+
+.toc a {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 6px 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all 0.3s ease;
+  border-bottom: 1px solid transparent;
+}
+
+.toc a:hover {
+  color: var(--accent-cyan);
+  transform: translateX(6px);
+  text-shadow: 0 0 8px rgba(0, 240, 255, 0.3);
+}
+
+.toc .toc-num {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent-magenta);
+  min-width: 28px;
+}
+
+.timeline {
+  position: relative;
+}
+
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 28px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: linear-gradient(180deg, var(--accent-cyan), var(--accent-magenta), var(--accent-blue), transparent);
+  opacity: 0.3;
+}
+
+.entry {
+  margin-bottom: 60px;
+  padding: 36px 40px;
+  background: var(--bg-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(0, 240, 255, 0.1);
+  border-radius: 16px;
+  position: relative;
+  transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.entry:hover {
+  border-color: rgba(0, 240, 255, 0.25);
+  transform: translateY(-2px);
+  box-shadow:
+    0 12px 48px rgba(0, 0, 0, 0.4),
+    0 0 30px rgba(0, 240, 255, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.entry::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 40px;
+  right: 40px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent-cyan), var(--accent-magenta));
+  opacity: 0.6;
+  border-radius: 2px;
+}
+
+.entry::after {
+  content: '';
+  position: absolute;
+  left: -16px;
+  top: 48px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+  border: 2px solid var(--bg-primary);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.5);
+  z-index: 2;
+}
+
+.entry:nth-child(even)::after {
+  background: var(--accent-magenta);
+  box-shadow: 0 0 12px rgba(255, 0, 229, 0.5);
+}
+
+.entry-header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.entry-number {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 900;
+  color: var(--accent-magenta);
+  text-shadow: 0 0 20px rgba(255, 0, 229, 0.3);
+  line-height: 1;
+}
+
+.entry-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.entry-date {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-left: auto;
+}
+
+.entry p {
+  margin-bottom: 16px;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.entry ul, .entry ol {
+  margin: 12px 0 20px 24px;
+  color: var(--text-primary);
+}
+
+.entry li {
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+
+.entry li strong {
+  color: var(--accent-cyan);
+}
+
+.entry strong {
+  color: var(--accent-cyan);
+}
+
+.journal-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 28px auto;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 240, 255, 0.15);
+  box-shadow:
+    0 0 30px rgba(0, 240, 255, 0.15),
+    0 8px 32px rgba(0, 0, 0, 0.4);
+  transition: all 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  cursor: zoom-in;
+}
+
+.journal-img:hover {
+  transform: scale(1.03);
+  box-shadow:
+    0 0 60px rgba(0, 240, 255, 0.35),
+    0 0 100px rgba(0, 240, 255, 0.15),
+    0 8px 40px rgba(0, 0, 0, 0.5);
+  border-color: rgba(0, 240, 255, 0.4);
+}
+
+.img-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  margin: 28px auto;
+  border-radius: 10px;
+  border: 1px dashed rgba(255, 0, 229, 0.3);
+  background: rgba(255, 0, 229, 0.04);
+  color: var(--accent-magenta);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  text-align: center;
+  padding: 32px 20px;
+}
+
+.lightbox {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.92);
+  z-index: 10001;
+  align-items: center;
+  justify-content: center;
+  cursor: zoom-out;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.lightbox.active {
+  display: flex;
+  opacity: 1;
+}
+
+.lightbox img {
+  max-width: 90vw;
+  max-height: 90vh;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 240, 255, 0.2);
+  box-shadow: 0 0 80px rgba(0, 240, 255, 0.2);
+  transform: scale(0.92);
+  transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.lightbox.active img {
+  transform: scale(1);
+}
+
+.lightbox-close {
+  position: absolute;
+  top: 24px;
+  right: 32px;
+  font-family: var(--font-mono);
+  font-size: 32px;
+  color: var(--accent-cyan);
+  cursor: pointer;
+  opacity: 0.6;
+  transition: all 0.3s ease;
+  background: none;
+  border: none;
+  z-index: 10002;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(0, 240, 255, 0.15);
+}
+
+.lightbox-close:hover {
+  opacity: 1;
+  background: rgba(0, 240, 255, 0.1);
+  box-shadow: 0 0 20px rgba(0, 240, 255, 0.3);
+}
+
+.entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(0, 240, 255, 0.08);
+}
+
+.entry-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 4px 14px;
+  border-radius: 20px;
+  background: rgba(0, 240, 255, 0.06);
+  border: 1px solid rgba(0, 240, 255, 0.12);
+  color: var(--accent-cyan);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  transition: all 0.3s ease;
+}
+
+.entry-tag:hover {
+  background: rgba(0, 240, 255, 0.12);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.15);
+}
+
+.entry-tag.warning {
+  border-color: rgba(255, 0, 229, 0.2);
+  background: rgba(255, 0, 229, 0.06);
+  color: var(--accent-magenta);
+}
+
+.entry-tag.warning:hover {
+  background: rgba(255, 0, 229, 0.12);
+  box-shadow: 0 0 12px rgba(255, 0, 229, 0.15);
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(40px);
+  transition: opacity 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+              transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.reveal-1 { transition-delay: 0s; }
+.reveal-2 { transition-delay: 0.1s; }
+.reveal-3 { transition-delay: 0.2s; }
+.reveal-4 { transition-delay: 0.3s; }
+
+.btn-glow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+  background: transparent;
+  border: 1px solid rgba(0, 240, 255, 0.3);
+  padding: 10px 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+  text-decoration: none;
+}
+
+.btn-glow::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.1), transparent);
+  transition: left 0.5s ease;
+}
+
+.btn-glow:hover::before {
+  left: 100%;
+}
+
+.btn-glow:hover {
+  color: #fff;
+  background: rgba(0, 240, 255, 0.1);
+  border-color: var(--accent-cyan);
+  box-shadow:
+    0 0 20px rgba(0, 240, 255, 0.3),
+    inset 0 0 20px rgba(0, 240, 255, 0.05);
+  transform: translateY(-1px);
+}
+
+.btn-glow:active {
+  transform: translateY(0);
+}
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 24px;
+}
+
+.back-to-top {
+  position: fixed;
+  bottom: 32px;
+  right: 32px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--bg-card);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: var(--border-glow);
+  color: var(--accent-cyan);
+  font-size: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.4s ease;
+  z-index: 9998;
+  pointer-events: none;
+}
+
+.back-to-top.visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.back-to-top:hover {
+  box-shadow:
+    0 0 25px rgba(0, 240, 255, 0.4),
+    0 0 50px rgba(0, 240, 255, 0.15);
+  border-color: var(--accent-cyan);
+  transform: translateY(-3px);
+}
+
+.footer {
+  text-align: center;
+  padding: 60px 0 40px;
+  border-top: 1px solid rgba(0, 240, 255, 0.08);
+  margin-top: 40px;
+}
+
+.footer p {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  letter-spacing: 1px;
+}
+
+.footer .footer-line {
+  width: 60px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent-cyan));
+  margin: 16px auto;
+}
+
+@media (max-width: 768px) {
+  body { padding-top: 60px; }
+  .navbar { padding: 0 12px; height: 50px; }
+  .navbar-logo { font-size: 10px; letter-spacing: 2px; }
+  .navbar-links a { font-size: 10px; padding: 4px 8px; }
+  .hero { padding: 40px 0 30px; }
+  .entry { padding: 24px 20px; margin-bottom: 48px; }
+  .entry-header { flex-direction: column; gap: 6px; }
+  .entry-date { margin-left: 0; }
+  .toc { padding: 24px 20px; }
+  .toc-grid { grid-template-columns: 1fr; }
+  .back-to-top { bottom: 20px; right: 20px; width: 40px; height: 40px; font-size: 16px; }
+  .timeline::before { left: 16px; }
+  .entry::after { left: -8px; top: 36px; width: 10px; height: 10px; }
+}
+
+@media (max-width: 480px) {
+  .navbar-links a { font-size: 9px; padding: 4px 6px; }
+  .hero h1 { font-size: 22px; letter-spacing: 2px; }
+  .entry { padding: 20px 16px; }
+  .entry-title { font-size: 17px; }
+}
+  </style>
+</head>
+<body>
+  <div id="progress-bar"></div>
+  <canvas id="bg-canvas"></canvas>
+  <div class="scanlines"></div>
+
+  <div id="lightbox" class="lightbox">
+    <button id="lightbox-close" class="lightbox-close">&times;</button>
+    <img id="lightbox-img" src="" alt="Enlarged view" />
+  </div>
+
+  <nav class="navbar" id="navbar">
+    <span class="navbar-logo">&#x25B6; LED Light Box</span>
+    <ul class="navbar-links">
+      <li><a href="#section-01" data-section="section-01">Intro</a></li>
+      <li><a href="#section-02" data-section="section-02">Planning</a></li>
+      <li><a href="#section-03" data-section="section-03">Design</a></li>
+      <li><a href="#section-04" data-section="section-04">Issues</a></li>
+      <li><a href="#section-05" data-section="section-05">Printing</a></li>
+      <li><a href="#section-06" data-section="section-06">LED</a></li>
+      <li><a href="#section-final" data-section="section-final">Final</a></li>
+    </ul>
+  </nav>
+
+  <header class="hero">
+    <div class="container">
+      <div class="hero-badge">// Design Journal 2026</div>
+      <h1 id="hero-title"></h1>
+      <p id="typing-text"></p>
+      <p class="hero-sub">Project by Homero Castillo &middot; School Engineering Design</p>
+      <div class="btn-row">
+        <a href="#section-01" class="btn-glow">&#x25B6; Begin Journey</a>
+        <a href="#section-final" class="btn-glow" style="border-color: rgba(255,0,229,0.3); color: var(--accent-magenta);">&#x23F9; Final Design</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="container">
+    <nav class="toc reveal">
+      <h2>// Journal Sections</h2>
+      <div class="toc-grid">
+        <a href="#section-01"><span class="toc-num">01</span> Introduction</a>
+        <a href="#section-02"><span class="toc-num">02</span> Planning &amp; Materials</a>
+        <a href="#section-03"><span class="toc-num">03</span> Fusion 360 Design</a>
+        <a href="#section-04"><span class="toc-num">04</span> Problems &amp; Challenges</a>
+        <a href="#section-05"><span class="toc-num">05</span> 3D Printing &amp; Slicing</a>
+        <a href="#section-06"><span class="toc-num">06</span> LED Assembly</a>
+        <a href="#section-final"><span class="toc-num">&#x23F9;</span> Final Design</a>
+      </div>
+    </nav>
+
+    <div class="timeline">
+
+      <article id="section-01" class="entry reveal reveal-1">
+        <div class="entry-header">
+          <span class="entry-number">01</span>
+          <h2 class="entry-title">Introduction</h2>
+          <span class="entry-date">2026-03-10</span>
+        </div>
+        <p>This journal documents my journey designing and building a custom LED light box as part of my school engineering design class. The goal was to create a visually striking illuminated sign using a combination of CAD modeling, 3D printing, and basic circuitry — all while documenting the iterative design process from concept to printable model.</p>
+        <p>The light box is designed to display a custom wordmark with evenly diffused backlighting controlled by individually addressable LEDs. My focus was on learning Fusion 360 workflows, understanding material constraints for 3D printing, and designing a housing that would hold both the acrylic diffuser and the LED strip securely.</p>
+        <p>This journal captures every stage of the project: initial sketches, material planning, CAD modeling, slicing strategy, troubleshooting, and layout design for the LED assembly. The final physical build will follow after the design phase is fully validated.</p>
+        <div class="entry-meta">
+          <span class="entry-tag">overview</span>
+          <span class="entry-tag">scope</span>
+          <span class="entry-tag">design brief</span>
+        </div>
+      </article>
+
+      <article id="section-02" class="entry reveal reveal-2">
+        <div class="entry-header">
+          <span class="entry-number">02</span>
+          <h2 class="entry-title">Planning &amp; Materials</h2>
+          <span class="entry-date">2026-03-12</span>
+        </div>
+        <p>Before jumping into Fusion 360, I spent time researching materials and planning the overall dimensions of the light box. The main criteria were: the box must be 3D-printable on a standard bed (Ender 3 Pro, 220 x 220 mm), the LED strip must be easily removable, and the diffuser should snap in without adhesives.</p>
+        <img src="planning.jpg" class="journal-img" alt="Planning sketches and material layout" onerror="this.onerror=null;this.outerHTML='<div class=\\'img-placeholder\\'>Image not available</div>'" />
+        <p><strong>Materials selected:</strong></p>
+        <ul>
+          <li><strong>Filament:</strong> PLA+ (black for the frame, translucent white for the diffuser test prints)</li>
+          <li><strong>LED strip:</strong> WS2812B addressable RGB, 5V, 60 LEDs/m</li>
+          <li><strong>Controller:</strong> Arduino Nano with FastLED library</li>
+          <li><strong>Power:</strong> 5V / 3A barrel jack adapter</li>
+          <li><strong>Diffuser:</strong> 3mm frosted acrylic sheet, laser cut to fit</li>
+          <li><strong>Fasteners:</strong> M3 brass heat-set inserts and socket-head cap screws</li>
+        </ul>
+        <p>The internal cavity was designed to leave 12 mm clearance behind the diffuser so the LEDs have enough distance to blend light evenly across the surface. I also planned for a small compartment on the side to house the Arduino and wiring.</p>
+        <div class="entry-meta">
+          <span class="entry-tag">materials</span>
+          <span class="entry-tag">BOM</span>
+          <span class="entry-tag">planning</span>
+        </div>
+      </article>
+
+      <article id="section-03" class="entry reveal reveal-3">
+        <div class="entry-header">
+          <span class="entry-number">03</span>
+          <h2 class="entry-title">Fusion 360 Design</h2>
+          <span class="entry-date">2026-03-15</span>
+        </div>
+        <p>I modeled the entire light box in Autodesk Fusion 360, starting with a base sketch of the outer dimensions. The design uses a two-part shell: the main body (backplate + walls) and a front bezel that holds the acrylic diffuser in place.</p>
+        <img src="sketch.jpg" class="journal-img" alt="Fusion 360 CAD sketch and 3D model" onerror="this.onerror=null;this.outerHTML='<div class=\\'img-placeholder\\'>Image not available</div>'" />
+        <p><strong>Key design features:</strong></p>
+        <ul>
+          <li><strong>Bezel channel:</strong> A 3 mm deep slot around the front face accepts the acrylic sheet with a snug friction fit.</li>
+          <li><strong>LED channel:</strong> A recessed 10 mm wide groove runs along the inner perimeter, positioned 8 mm from the diffuser face. This keeps the LED strip hidden while casting light inward.</li>
+          <li><strong>Cable relief:</strong> A small 8 x 4 mm slot on the side wall allows the power and data wires to exit cleanly.</li>
+          <li><strong>Mounting bosses:</strong> Four M3 heat-set insert holes on the backplate align with matching holes in the bezel.</li>
+          <li><strong>Controller pocket:</strong> A recessed cavity on the back holds the Arduino Nano flush with the surface.</li>
+        </ul>
+        <p>I used parametric dimensions so I could tweak tolerances later if the test prints showed fit issues. The letter cutouts for the wordmark were created as extruded cuts through the bezel face — the light shines through these openings onto the diffuser surface.</p>
+        <div class="entry-meta">
+          <span class="entry-tag">cad</span>
+          <span class="entry-tag">fusion 360</span>
+          <span class="entry-tag">parametric modeling</span>
+        </div>
+      </article>
+
+      <article id="section-04" class="entry reveal reveal-4">
+        <div class="entry-header">
+          <span class="entry-number">04</span>
+          <h2 class="entry-title">Problems &amp; Challenges</h2>
+          <span class="entry-date">2026-03-18</span>
+        </div>
+        <p>No design process goes smoothly. I ran into several issues during the CAD and planning phase that required backtracking and rework.</p>
+        <img src="error.jpg" class="journal-img" alt="Error screenshot showing design issues" onerror="this.onerror=null;this.outerHTML='<div class=\\'img-placeholder\\'>Image not available</div>'" />
+        <p><strong>Issue 1 — Diffuser clearance:</strong> My first bezel design had the acrylic channel at 2.8 mm, but after accounting for printer tolerance (about 0.2 mm), the diffuser wouldn't fit. I revised the channel to 3.4 mm and added a 0.2 mm chamfer on the leading edge to guide the sheet in.</p>
+        <p><strong>Issue 2 — Light bleed:</strong> Early renders showed light leaking through the bezel walls. I added an internal baffle wall around the letter cutouts to block direct LED glare and force the light through the intended openings.</p>
+        <p><strong>Issue 3 — Overhang sag:</strong> The LED channel's internal overhang (where the strip sits) was originally designed at 90 degrees. In sliced preview, this created a 60-degree overhang that would require supports. I redesigned the channel cross-section to use a 45-degree chamfer, eliminating the need for support material.</p>
+        <p><strong>Issue 4 — Wire routing:</strong> The original single 8 mm slot was too tight for the USB connector on the Arduino. I split it into two slots: one 10 mm wide for the power barrel jack, and one 6 mm for the data cable.</p>
+        <div class="entry-meta">
+          <span class="entry-tag warning">troubleshooting</span>
+          <span class="entry-tag warning">clearance</span>
+          <span class="entry-tag warning">overhang</span>
+        </div>
+      </article>
+
+      <article id="section-05" class="entry reveal reveal-1">
+        <div class="entry-header">
+          <span class="entry-number">05</span>
+          <h2 class="entry-title">3D Printing &amp; Slicing</h2>
+          <span class="entry-date">2026-03-20</span>
+        </div>
+        <p>After finalizing the design in Fusion 360, I exported the body and bezel as separate STL files and brought them into PrusaSlicer for slicing. I printed several test coupons to dial in the settings before committing to the full model.</p>
+        <img src="slicer.jpg" class="journal-img" alt="Slicer preview showing layer view" onerror="this.onerror=null;this.outerHTML='<div class=\\'img-placeholder\\'>Image not available</div>'" />
+        <p><strong>Slicer settings used:</strong></p>
+        <ul>
+          <li><strong>Layer height:</strong> 0.20 mm (standard quality)</li>
+          <li><strong>Wall count:</strong> 3 perimeters for strength around the screw bosses</li>
+          <li><strong>Infill:</strong> 15% gyroid — light enough to save filament but strong enough to hold the inserts</li>
+          <li><strong>Supports:</strong> None needed after the 45-degree chamfer redesign</li>
+          <li><strong>Bed adhesion:</strong> Brim (5 mm) on the bezel to prevent warping on the thin front edge</li>
+          <li><strong>Material:</strong> eSun PLA+ Black, 215&deg;C nozzle, 60&deg;C bed</li>
+        </ul>
+        <p>The estimated print time was 6 hours 45 minutes for the main body and 3 hours 20 minutes for the bezel. I staggered the prints to avoid the bed cooling between jobs. The sliced preview showed clean bridging across the letter cutouts with no drooping — the 45-degree chamfer on the LED channel worked perfectly.</p>
+        <div class="entry-meta">
+          <span class="entry-tag">slicing</span>
+          <span class="entry-tag">prusaslicer</span>
+          <span class="entry-tag">3d printing</span>
+          <span class="entry-tag">pla+</span>
+        </div>
+      </article>
+
+      <article id="section-06" class="entry reveal reveal-2">
+        <div class="entry-header">
+          <span class="entry-number">06</span>
+          <h2 class="entry-title">LED Assembly</h2>
+          <span class="entry-date">2026-03-22</span>
+        </div>
+        <p>With the 3D-printed parts ready, I planned out the full LED assembly layout. The WS2812B strip was cut to length and soldered with JST connectors so the segments could be removed individually if a diode fails.</p>
+        <img src="led-plan.jpg" class="journal-img" alt="LED wiring diagram and assembly layout" onerror="this.onerror=null;this.outerHTML='<div class=\\'img-placeholder\\'>Image not available</div>'" />
+        <p><strong>Wiring plan:</strong></p>
+        <ul>
+          <li><strong>Power:</strong> 5V / 3A adapter &rarr; barrel jack &rarr; screw terminal &rarr; LED strip VCC + Arduino VIN (parallel feed to avoid voltage drop)</li>
+          <li><strong>Data:</strong> Arduino D6 &rarr; LED strip DI; a 330&Omega; resistor in series to dampen ringing on the data line</li>
+          <li><strong>Ground:</strong> All GND pins tied together at a common star point near the power input</li>
+          <li><strong>Capacitor:</strong> 1000 &mu;F electrolytic across VCC/GND at the strip input to smooth inrush current</li>
+        </ul>
+        <p>The strip runs along the inner perimeter channel, with cutouts at the corners where the strip bends naturally (WS2812B has a bend radius of about 20 mm). I added a dab of hot glue every 50 mm to keep the strip seated in the channel during assembly.</p>
+        <p>The Arduino Nano sits in the rear pocket and is programmed via a pogo-pin programming jig so I don't have to unseat the board after installation. The FastLED sketch cycles through several lighting modes: solid color, rainbow gradient, pulse, and audio-reactive (via a connected electret microphone module).</p>
+        <div class="entry-meta">
+          <span class="entry-tag">wiring</span>
+          <span class="entry-tag">ws2812b</span>
+          <span class="entry-tag">arduino</span>
+          <span class="entry-tag">fastled</span>
+        </div>
+      </article>
+
+      <article id="section-final" class="entry reveal reveal-3">
+        <div class="entry-header">
+          <span class="entry-number">&#x23F9;</span>
+          <h2 class="entry-title">Final Design</h2>
+          <span class="entry-date">2026-03-25</span>
+        </div>
+        <p>After three design iterations and multiple test prints, the final model is ready for physical assembly. The Fusion 360 model includes every detail: the main body with internal baffles, the front bezel with letter cutouts, the LED channel with chamfered overhangs, and the controller pocket with cable reliefs.</p>
+        <img src="final-design.jpg" class="journal-img" alt="Final Fusion 360 rendered design" onerror="this.onerror=null;this.outerHTML='<div class=\\'img-placeholder\\'>Image not available</div>'" />
+        <p><strong>Final design specs:</strong></p>
+        <ul>
+          <li><strong>Overall dimensions:</strong> 200 x 150 x 35 mm</li>
+          <li><strong>Diffuser area:</strong> 170 x 120 mm frosted acrylic, 3 mm thick</li>
+          <li><strong>LED count:</strong> 32 pixels (WS2812B) running at ~60% brightness to reduce heat</li>
+          <li><strong>Weight estimate:</strong> ~280 g (printed PLA + hardware + electronics)</li>
+          <li><strong>Assembly:</strong> 8 x M3 screws, heat-set inserts, snap-fit bezel</li>
+        </ul>
+        <p>All CAD files, STL exports, and the Arduino firmware have been versioned and saved to the project repository. The next step is to print the final parts, install the heat-set inserts, wire up the LED strip, and program the lighting sequences. This journal will be updated with build photos once the physical assembly is complete.</p>
+        <div class="entry-meta">
+          <span class="entry-tag">final design</span>
+          <span class="entry-tag">specs</span>
+          <span class="entry-tag">ready for build</span>
+        </div>
+      </article>
+
+    </div>
+
+    <footer class="footer reveal">
+      <div class="footer-line"></div>
+      <p>Fusion 360 LED Light Box &middot; Design Journal &middot; Homero Castillo &middot; 2026</p>
+      <p style="margin-top: 8px; font-size: 11px; color: rgba(136, 136, 170, 0.5);">Built for GitHub Pages</p>
+    </footer>
+  </div>
+
+  <button id="back-to-top" class="back-to-top" aria-label="Back to top">&uarr;</button>
+
+  <script>
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+let animId;
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+class Particle {
+  constructor() { this.reset(); }
+  reset() {
+    this.x = Math.random() * canvas.width;
+    this.y = Math.random() * canvas.height;
+    this.size = Math.random() * 2 + 1;
+    this.speedX = (Math.random() - 0.5) * 0.4;
+    this.speedY = (Math.random() - 0.5) * 0.4;
+    this.opacity = Math.random() * 0.4 + 0.1;
+    this.hue = Math.random() > 0.5 ? 185 : 300;
+  }
+  update() {
+    this.x += this.speedX;
+    this.y += this.speedY;
+    if (this.x < 0 || this.x > canvas.width) this.speedX *= -1;
+    if (this.y < 0 || this.y > canvas.height) this.speedY *= -1;
+  }
+  draw() {
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${this.hue}, 100%, 60%, ${this.opacity})`;
+    ctx.fill();
+  }
+}
+
+function initParticles() {
+  const count = Math.min(80, Math.floor(canvas.width * canvas.height / 15000));
+  particles = Array.from({ length: count }, () => new Particle());
+}
+initParticles();
+window.addEventListener('resize', initParticles);
+
+function drawConnections() {
+  for (let i = 0; i < particles.length; i++) {
+    for (let j = i + 1; j < particles.length; j++) {
+      const dx = particles[i].x - particles[j].x;
+      const dy = particles[i].y - particles[j].y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < 120) {
+        ctx.beginPath();
+        ctx.moveTo(particles[i].x, particles[i].y);
+        ctx.lineTo(particles[j].x, particles[j].y);
+        ctx.strokeStyle = `rgba(0, 240, 255, ${0.06 * (1 - dist / 120)})`;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+    }
+  }
+}
+
+function animateBg() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles.forEach(p => { p.update(); p.draw(); });
+  drawConnections();
+  animId = requestAnimationFrame(animateBg);
+}
+animateBg();
+
+(function() {
+  const titleEl = document.getElementById('hero-title');
+  const subtitleEl = document.getElementById('typing-text');
+  const title = 'LED Light Box Chronicles';
+  const subtitle = 'A comprehensive design journal documenting the process of creating a custom LED light box using Autodesk Fusion 360, 3D printing, and hand-assembled electronics.';
+
+  const titleParts = [
+    { text: 'LED', cls: 'cyan' },
+    { text: ' Light Box ', cls: '' },
+    { text: 'Chronicles', cls: 'magenta' }
+  ];
+
+  const titleChars = [];
+  titleParts.forEach(function(part) {
+    for (let k = 0; k < part.text.length; k++) {
+      titleChars.push({ char: part.text[k], cls: part.cls });
+    }
+  });
+
+  let i = 0;
+  let j = 0;
+
+  function typeTitle() {
+    if (i < titleChars.length) {
+      const ch = titleChars[i];
+      if (ch.cls) {
+        const span = document.createElement('span');
+        span.className = ch.cls;
+        span.textContent = ch.char;
+        titleEl.appendChild(span);
+      } else {
+        titleEl.appendChild(document.createTextNode(ch.char));
+      }
+      i++;
+      setTimeout(typeTitle, 80 + Math.random() * 60);
+    } else {
+      setTimeout(typeSubtitle, 400);
+    }
+  }
+
+  function typeSubtitle() {
+    if (j < subtitle.length) {
+      subtitleEl.textContent += subtitle.charAt(j);
+      j++;
+      setTimeout(typeSubtitle, 20 + Math.random() * 25);
+    } else {
+      const cursor = document.createElement('span');
+      cursor.className = 'cursor-blink';
+      subtitleEl.parentNode.appendChild(cursor);
+    }
+  }
+
+  window.addEventListener('load', function() {
+    setTimeout(typeTitle, 500);
+  });
+})();
+
+(function() {
+  const bar = document.getElementById('progress-bar');
+  window.addEventListener('scroll', function() {
+    const scrollTop = window.scrollY;
+    const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = docHeight > 0 ? Math.min((scrollTop / docHeight) * 100, 100) : 0;
+    bar.style.width = progress + '%';
+  });
+})();
+
+(function() {
+  const navbar = document.getElementById('navbar');
+  const navLinks = document.querySelectorAll('.navbar-links a');
+  const sections = document.querySelectorAll('.entry[id]');
+
+  window.addEventListener('scroll', function() {
+    navbar.classList.toggle('scrolled', window.scrollY > 50);
+  });
+
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) {
+          navLinks.forEach(function(link) {
+            link.classList.remove('active');
+            if (link.getAttribute('data-section') === entry.target.id) {
+              link.classList.add('active');
+            }
+          });
+        }
+      });
+    }, { threshold: 0.3, rootMargin: '-80px 0px -50% 0px' });
+
+    sections.forEach(function(section) {
+      observer.observe(section);
+    });
+  }
+})();
+
+(function() {
+  const reveals = document.querySelectorAll('.reveal');
+  if ('IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, { threshold: 0.12 });
+    reveals.forEach(function(r) { observer.observe(r); });
+  } else {
+    reveals.forEach(function(r) { r.classList.add('visible'); });
+  }
+})();
+
+(function() {
+  const lightbox = document.getElementById('lightbox');
+  const lightboxImg = document.getElementById('lightbox-img');
+  const closeBtn = document.getElementById('lightbox-close');
+
+  document.querySelectorAll('.journal-img').forEach(function(img) {
+    img.addEventListener('click', function() {
+      lightboxImg.src = this.src;
+      lightboxImg.alt = this.alt;
+      lightbox.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    });
+  });
+
+  function closeLightbox() {
+    lightbox.classList.remove('active');
+    document.body.style.overflow = '';
+  }
+
+  closeBtn.addEventListener('click', closeLightbox);
+  lightbox.addEventListener('click', function(e) {
+    if (e.target === lightbox) closeLightbox();
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeLightbox();
+  });
+})();
+
+(function() {
+  const btn = document.getElementById('back-to-top');
+  window.addEventListener('scroll', function() {
+    btn.classList.toggle('visible', window.scrollY > 400);
+  });
+  btn.addEventListener('click', function() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+})();
+  </script>
+</body>
+</html>
